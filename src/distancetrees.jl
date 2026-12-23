@@ -50,7 +50,9 @@ function _cluster(d::DistanceMatrix, method::Symbol; root=nothing, ladderize::Bo
     # rescans the rows that pointed at the merged pair
     nn = zeros(Int, n)
     nnd = fill(Inf, n)
-    foreach(i -> _rescan!(nn, nnd, D, alive, i), 1:n)
+    for i in 1:n
+        _rescan!(nn, nnd, D, alive, i)
+    end
     nxt = n
     for _ in 1:n-1
         # closest pair (first in row order on ties, as R's hclust)

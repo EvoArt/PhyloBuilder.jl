@@ -77,25 +77,32 @@ function _distances(names, pat::_Patterns, freqs; model::Symbol=:JC69, gamma=not
     bb = _basebits(pat)
     D = zeros(n, n)
     comp = model === :paralin ? _composition(bb) : nothing
-    rowwork = function (i)
-        N = zeros(4, 4)
-        for j in i+1:n
-            _paircounts!(N, bb, i, j)
-            marg = comp === nothing ? nothing : (view(comp, :, i), view(comp, :, j))
-            D[i, j] = D[j, i] = _pairdist(N, model, gamma, freqs, marg)
-        end
-        _next!(prog)
-    end
     if threaded && Threads.nthreads() > 1 && n > 20
         Threads.@threads :dynamic for i in 1:n
-            rowwork(i)
+            _distrow!(D, i, bb, comp, model, gamma, freqs)
+            _next!(prog)
         end
     else
-        foreach(rowwork, 1:n)
+        for i in 1:n
+            _distrow!(D, i, bb, comp, model, gamma, freqs)
+            _next!(prog)
+        end
     end
     nsat = count(!isfinite, D) ÷ 2
     _finish!(prog; info=nsat > 0 ? _sty(prog.io, "$nsat saturated pairs"; color=_PAL.warn) : nothing)
     return DistanceMatrix(names, D; model, gamma)
+end
+
+# distances from taxon i to every later taxon, into both triangles of D
+function _distrow!(D, i, bb, comp, model, gamma, freqs)
+    n = size(D, 1)
+    N = zeros(4, 4)
+    for j in i+1:n
+        _paircounts!(N, bb, i, j)
+        marg = comp === nothing ? nothing : (view(comp, :, i), view(comp, :, j))
+        D[i, j] = D[j, i] = _pairdist(N, model, gamma, freqs, marg)
+    end
+    return D
 end
 
 # The unambiguous bases of every sequence as bit masks: bit s of
